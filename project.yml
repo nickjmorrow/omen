@@ -1,0 +1,59 @@
+name: Omen
+options:
+  bundleIdPrefix: com.nicholasmorrow
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: ZXYW4ZP89B
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  OmenKit:
+    path: OmenKit
+targets:
+  Omen:
+    type: application
+    platform: iOS
+    sources: [Omen, Shared]
+    dependencies:
+      - package: OmenKit
+      - target: OmenWidget
+    info:
+      path: Omen/Info.plist
+      properties:
+        CFBundleDisplayName: Omen
+        NSLocationWhenInUseUsageDescription: Omen uses your location to show the weather where you are.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: Omen/Omen.entitlements
+      properties:
+        com.apple.developer.weatherkit: true
+        com.apple.security.application-groups: [group.com.nicholasmorrow.omen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholasmorrow.omen
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  OmenWidget:
+    type: app-extension
+    platform: iOS
+    sources: [OmenWidget, Shared]
+    dependencies:
+      - package: OmenKit
+    info:
+      path: OmenWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Omen
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: OmenWidget/OmenWidget.entitlements
+      properties:
+        com.apple.developer.weatherkit: true
+        com.apple.security.application-groups: [group.com.nicholasmorrow.omen]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nicholasmorrow.omen.widget

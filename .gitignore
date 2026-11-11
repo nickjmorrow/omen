@@ -1,0 +1,13 @@
+.build/
+*.xcodeproj
+DerivedData/
+build/
+.DS_Store
+xcuserdata/
+.superpowers/
+.swiftpm/
+build-sim/
+CLAUDE.local.md
+
+# Planning notes (kept on disk, not published)
+docs/superpowers/
