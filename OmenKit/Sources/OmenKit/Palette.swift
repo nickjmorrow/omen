@@ -24,13 +24,30 @@ public struct RGB: Equatable, Sendable {
 }
 
 public enum Palette {
-    public static let background = RGB(hex: 0x1B1740)
-    public static let track = RGB(hex: 0x2B2658)
+    // The tarot widget's ink (tarot/app/Shared/Theme.swift), so the two sit alike on the home screen.
+    public static let background = RGB(hex: 0x0B0A08)
+    public static let track = RGB(hex: 0x3A3A3A)
     public static let text = RGB(hex: 0xECE8F8)
     public static let quiet = RGB(hex: 0x9D94C8)
     public static let aqua = RGB(hex: 0x7FD6CF)
     public static let gold = RGB(hex: 0xF2C94C)
     public static let orchid = RGB(hex: 0xD97BB0)
+
+    // The engraved plate the home-screen widgets share.
+    /// The widget's ground.
+    public static let ink = RGB(hex: 0x33290F)
+    /// Every line of the diagram, and highs.
+    public static let brass = RGB(hex: 0xC9A85C)
+    /// Primary text and symbols.
+    public static let bone = RGB(hex: 0xE8DCC0)
+    /// Secondary text.
+    public static let muted = RGB(hex: 0x8D8A80)
+    /// The one hot accent: a clear sun's center.
+    public static let ember = RGB(hex: 0xCF6F45)
+    /// The "Brewing" eyebrow.
+    public static let moonsilver = RGB(hex: 0xB8B4D8)
+    /// Lows, rain and snow.
+    public static let verdigris = RGB(hex: 0x6AA89A)
 }
 
 /// Maps a temperature (°F) to a bar color: aqua at 32 and below, gold at 55, orchid at 78 and above.

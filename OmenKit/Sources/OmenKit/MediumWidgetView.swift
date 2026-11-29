@@ -1,9 +1,9 @@
-import CoreText
 import SwiftUI
 
-/// The medium widget's content. The caller supplies the indigo background and the 16 pt margins.
-/// Every column's visible ink, not its frame, sits on those margins, and the two gaps between
-/// columns are equal.
+/// The medium widget, engraved as a plate: the dial with the sky now, the week as a ruled table, and the
+/// storm column. Laid out full bleed (no content margins) on the plate's 338 x 158 pt grid, the medium
+/// widget on a 6.1" iPhone, and stretched to the widget's real size. The caller adds the ink ground and
+/// the frame (`plateFrame()`).
 public struct MediumWidgetView: View {
     let forecast: Forecast
     let showsAge: Bool
@@ -19,12 +19,15 @@ public struct MediumWidgetView: View {
 
     public var body: some View {
         if let today = forecast.today {
-            HStack(alignment: .top, spacing: 0) {
-                TodayColumn(forecast: forecast, today: today, showsAge: showsAge)
-                Spacer(minLength: 8)
-                DaysColumn(days: forecast.next)
-                Spacer(minLength: 8)
-                StormColumn(storm: forecast.nextStorm(at: now), now: now)
+            GeometryReader { geometry in
+                let grid = PlateGrid(size: geometry.size)
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                    Dividers(grid: grid)
+                    TodayColumn(forecast: forecast, today: today, showsAge: showsAge, grid: grid)
+                    DaysTable(days: forecast.next, grid: grid)
+                    StormColumn(storm: forecast.nextStorm(at: now), now: now, grid: grid)
+                }
             }
         } else {
             WidgetMessageView("Couldn't fetch weather.")
@@ -32,153 +35,230 @@ public struct MediumWidgetView: View {
     }
 }
 
-/// Where a line of system-font text puts its ink inside its frame.
-enum TextInk {
-    private static func font(_ size: CGFloat) -> CTFont {
-        CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
+extension Font {
+    /// The widget's face: New York, the system serif. Fixed size, so a larger text setting can't push
+    /// the columns out of the widget.
+    static func omen(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .serif)
     }
-    /// Space above capitals and digits.
-    static func top(_ size: CGFloat) -> CGFloat { let f = font(size); return CTFontGetAscent(f) - CTFontGetCapHeight(f) }
-    /// Space below the baseline.
-    static func bottom(_ size: CGFloat) -> CGFloat { CTFontGetDescent(font(size)) }
+
+    /// The plate's eyebrow: small sans capitals.
+    static let eyebrow = Font.system(size: 8.5, weight: .medium)
 }
 
-/// A glyph whose frame hugs its visible ink on the given edges.
-private struct InkGlyph: View {
-    let symbolName: String
-    let tone: Tone
-    let size: CGFloat
-    let edges: Edge.Set
+/// Maps the plate's 338 x 158 pt design grid onto the widget's real size.
+struct PlateGrid {
+    let size: CGSize
+    func x(_ value: CGFloat) -> CGFloat { value * size.width / 338 }
+    func y(_ value: CGFloat) -> CGFloat { value * size.height / 158 }
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: self.x(x), y: self.y(y)) }
+}
+
+private let brass = Palette.brass.color
+
+extension View {
+    /// Sets this text so its first baseline sits at `baseline` and its `anchor` (leading, center or
+    /// trailing) at `x`, in a top-leading ZStack that fills the widget.
+    func place(x: CGFloat, baseline: CGFloat, anchor: HorizontalAlignment = .leading) -> some View {
+        alignmentGuide(.leading) { $0[anchor] - x }
+            .alignmentGuide(.top) { $0[.firstTextBaseline] - baseline }
+    }
+
+    /// Centers this view on `point`, in a top-leading ZStack that fills the widget.
+    func center(on point: CGPoint) -> some View {
+        alignmentGuide(.leading) { $0[HorizontalAlignment.center] - point.x }
+            .alignmentGuide(.top) { $0[VerticalAlignment.center] - point.y }
+    }
+}
+
+/// A path in widget points, filling the widget.
+private struct Drawn: Shape {
+    let path: Path
+    func path(in rect: CGRect) -> Path { path }
+}
+
+private func dot(_ center: CGPoint, _ r: CGFloat) -> Path {
+    Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
+}
+
+/// The two brass hairlines between the columns, a dot at each end.
+private struct Dividers: View {
+    let grid: PlateGrid
 
     var body: some View {
-        let ink = WeatherGlyphView.ink(symbolName: symbolName)
-        WeatherGlyphView(symbolName: symbolName, tone: tone)
-            .frame(width: size, height: size)
-            .padding(.top, edges.contains(.top) ? -ink.top * size : 0)
-            .padding(.leading, edges.contains(.leading) ? -ink.leading * size : 0)
-            .padding(.bottom, edges.contains(.bottom) ? -ink.bottom * size : 0)
-            .padding(.trailing, edges.contains(.trailing) ? -ink.trailing * size : 0)
+        let ends = [108, 236].flatMap { x in [grid.point(x, 22), grid.point(x, 136)] }
+        var lines = Path()
+        var dots = Path()
+        for pair in stride(from: 0, to: ends.count, by: 2) {
+            lines.move(to: ends[pair])
+            lines.addLine(to: ends[pair + 1])
+        }
+        for end in ends { dots.addPath(dot(end, 1.3)) }
+        return ZStack {
+            Drawn(path: lines).stroke(brass.opacity(0.6), lineWidth: 0.6)
+            Drawn(path: dots).fill(brass)
+        }
     }
 }
 
-private func warmth(_ fahrenheit: Double) -> Color { TemperatureRamp.rgb(fahrenheit: fahrenheit).color }
-
+/// Now: the condition in a ticked brass dial, the temperature under it, and the day's range.
 private struct TodayColumn: View {
     let forecast: Forecast
     let today: DayForecast
     let showsAge: Bool
+    let grid: PlateGrid
 
     var body: some View {
-        let lastSize: CGFloat = showsAge ? 10 : 12
-        VStack(alignment: .leading, spacing: 0) {
-            InkGlyph(symbolName: forecast.symbolName, tone: forecast.tone, size: 62, edges: .all)
-            Spacer(minLength: 6)
-            // Big text carries a lot of air above its digits; tuck it up under the glyph.
+        let cx = grid.x(57.5)
+        let dial = grid.point(57.5, 50)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            Drawn(path: dot(dial, 28)).stroke(brass, lineWidth: 0.8)
+            Drawn(path: ticks(around: dial)).fill(brass.opacity(0.8))
+            LineGlyph(symbolName: forecast.symbolName, ink: brass, scale: 2.1, lineWidth: 1.6, ember: true, fitting: 32)
+                .center(on: dial)
             Text(TemperatureText.format(forecast.current))
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(Palette.text.color)
-                .padding(.top, -6)
-            Text(forecast.conditionText)
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.text.color)
-                .lineLimit(1)
-                .frame(maxWidth: 110, alignment: .leading)
-            (Text(TemperatureText.format(today.low)).foregroundStyle(warmth(today.low))
-                + Text(" to ").foregroundStyle(Palette.quiet.color)
-                + Text(TemperatureText.format(today.high)).foregroundStyle(warmth(today.high)))
-                .font(.system(size: 12))
+                .font(.omen(34))
+                .monospacedDigit()
+                .foregroundStyle(Palette.bone.color)
+                .place(x: cx, baseline: grid.y(showsAge ? 111 : 116), anchor: .center)
+            summary
+                .frame(maxWidth: grid.x(90))
+                .place(x: cx, baseline: grid.y(showsAge ? 128 : 136), anchor: .center)
             if showsAge {
                 Text("as of \(forecast.fetchedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Palette.quiet.color)
+                    .font(.omen(9.5))
+                    .foregroundStyle(Palette.muted.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: grid.x(94))
+                    .place(x: cx, baseline: grid.y(141), anchor: .center)
             }
         }
-        // As wide as its content (long conditions truncate at 110 pt), so the gaps measure from the ink.
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .padding(.bottom, -TextInk.bottom(lastSize))
+    }
+
+    /// "Clear · 39 to 58", a size smaller if it must; past that the condition truncates and the range stays.
+    private var summary: some View {
+        let range = " · \(bare(today.low)) to \(bare(today.high))"
+        let line = { (size: CGFloat, truncates: Bool) in
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(forecast.conditionText).lineLimit(1).truncationMode(.tail)
+                    .fixedSize(horizontal: !truncates, vertical: false)
+                Text(range).lineLimit(1).fixedSize()
+            }
+            .font(.omen(size))
+        }
+        return ViewThatFits(in: .horizontal) {
+            line(12, false)
+            line(11, false)
+            line(10, false)
+            line(10, true)
+        }
+        .monospacedDigit()
+        .foregroundStyle(Palette.muted.color)
+    }
+
+    private func bare(_ fahrenheit: Double) -> String {
+        TemperatureText.format(fahrenheit).replacingOccurrences(of: "°", with: "")
+    }
+
+    /// The dial's inner ring of short brass ticks, worn round like dots.
+    private func ticks(around center: CGPoint) -> Path {
+        var path = Path()
+        for i in 0..<24 {
+            let a = Double(i) * .pi / 12
+            path.addPath(dot(CGPoint(x: center.x + 25 * CGFloat(cos(a)), y: center.y + 25 * CGFloat(sin(a))), 1.5))
+        }
+        return path
     }
 }
 
-private struct DaysColumn: View {
+/// The next five days as a ruled table: day, glyph, low, high.
+private struct DaysTable: View {
     let days: [DayForecast]
-    private let glyph: CGFloat = 26
-    private let textSize: CGFloat = 13
+    let grid: PlateGrid
 
     var body: some View {
-        // Rows are as tall as their glyph; the column's top and bottom ink is the first and last row's.
-        let first = days.first.map { WeatherGlyphView.ink(symbolName: $0.symbolName).top * glyph } ?? 0
-        let baselineGap = (glyph - lineHeight) / 2 + TextInk.bottom(textSize)
-        let last = days.last.map { min(WeatherGlyphView.ink(symbolName: $0.symbolName).bottom * glyph, baselineGap) } ?? 0
-        VStack(alignment: .leading, spacing: 0) {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            Drawn(path: rules(dots: false)).stroke(brass.opacity(0.45), lineWidth: 0.4)
+            Drawn(path: rules(dots: true)).fill(brass.opacity(0.7))
             ForEach(Array(days.enumerated()), id: \.element.date) { index, day in
-                if index > 0 { Spacer(minLength: 0) }
-                DayRow(day: day, glyph: glyph)
+                let baseline = grid.y(40 + 24 * CGFloat(index))
+                Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
+                    .foregroundStyle(Palette.bone.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: grid.x(31), alignment: .leading)
+                    .place(x: grid.x(116), baseline: baseline)
+                LineGlyph(symbolName: day.symbolName)
+                    .center(on: CGPoint(x: grid.x(159), y: baseline - 4))
+                Text(TemperatureText.format(day.low))
+                    .foregroundStyle(Palette.verdigris.color)
+                    .place(x: grid.x(196), baseline: baseline, anchor: .trailing)
+                Text(TemperatureText.format(day.high))
+                    .foregroundStyle(Palette.brass.color)
+                    .place(x: grid.x(228), baseline: baseline, anchor: .trailing)
+            }
+            .font(.omen(14))
+            .monospacedDigit()
+        }
+    }
+
+    /// The hairlines between rows, or the dots at their left ends.
+    private func rules(dots: Bool) -> Path {
+        var path = Path()
+        for index in 0..<max(days.count - 1, 0) {
+            let y = grid.y(48 + 24 * CGFloat(index))
+            if dots {
+                path.addPath(dot(CGPoint(x: grid.x(114), y: y), 0.9))
+            } else {
+                path.move(to: CGPoint(x: grid.x(114), y: y))
+                path.addLine(to: CGPoint(x: grid.x(230), y: y))
             }
         }
-        .font(.system(size: textSize))
-        .frame(maxHeight: .infinity)
-        .padding(.top, -first)
-        .padding(.bottom, -last)
-    }
-
-    private var lineHeight: CGFloat {
-        let f = CTFontCreateUIFontForLanguage(.system, textSize, nil)!
-        return CTFontGetAscent(f) + CTFontGetDescent(f) + CTFontGetLeading(f)
+        return path
     }
 }
 
-private struct DayRow: View {
-    let day: DayForecast
-    let glyph: CGFloat
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
-                .foregroundStyle(Palette.quiet.color)
-                .frame(width: 30, alignment: .leading)
-            WeatherGlyphView(symbolName: day.symbolName, tone: day.tone)
-                .frame(width: glyph, height: glyph)
-            Text(TemperatureText.format(day.low))
-                .foregroundStyle(warmth(day.low))
-                .frame(width: 27, alignment: .trailing)
-            Text(TemperatureText.format(day.high))
-                .foregroundStyle(warmth(day.high))
-                .frame(width: 27, alignment: .trailing)
-        }
-        .lineLimit(1)
-        .frame(height: glyph)
-    }
-}
-
-/// "Brewing": the next rain, snow or storm, or "All quiet" when the week is dry.
+/// The storm column: "Brewing" and a seal with the glyph of the next rain, snow or storm, pulled in from
+/// above; "Breaking" and a dial counting it down once it has started; "All quiet" when the week is dry.
 private struct StormColumn: View {
     let storm: Storm?
     let now: Date
+    let grid: PlateGrid
 
     var body: some View {
         let (label, symbol, day, detail) = lines
-        VStack(spacing: 0) {
+        let cx = grid.x(285)
+        let seal = grid.point(285, 82)
+        ZStack(alignment: .topLeading) {
+            Color.clear
             Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(Palette.quiet.color)
-            Spacer(minLength: 4)
-            InkGlyph(symbolName: symbol, tone: .muted, size: 40, edges: [.leading, .trailing])
-            Spacer(minLength: 4)
-            Text(day)
-                .font(.system(size: 13))
-                .foregroundStyle(Palette.text.color)
-            if let detail {
-                Text(detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Palette.quiet.color)
+                .font(.eyebrow)
+                .tracking(1.8)
+                .textCase(.uppercase)
+                .foregroundStyle(Palette.moonsilver.color)
+                .lineLimit(1)
+                // Tracking trails the last letter too; take it back so the word centers.
+                .padding(.trailing, -1.8)
+                .place(x: cx, baseline: grid.y(36), anchor: .center)
+            if case .now(let until)? = storm?.when {
+                StormDial(now: now, until: until, center: seal, radius: 26)
+            } else {
+                Drawn(path: dot(seal, 26)).stroke(brass, lineWidth: 0.8)
+                Drawn(path: dot(seal, 22)).stroke(brass.opacity(0.6), style: StrokeStyle(lineWidth: 0.5, lineCap: .round, dash: [2, 3]))
+                if storm != nil { PullIn(touch: CGPoint(x: seal.x, y: seal.y - 26)) }
+                LineGlyph(symbolName: symbol, scale: 1.25)
+                    .center(on: CGPoint(x: seal.x, y: seal.y - 1))
             }
+            (Text(day).foregroundStyle(Palette.bone.color).font(.omen(14))
+                + Text(detail.map { " · \($0)" } ?? "").foregroundStyle(Palette.muted.color).font(.omen(12)))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: grid.x(86))
+                .place(x: cx, baseline: grid.y(132), anchor: .center)
         }
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(maxHeight: .infinity)
-        .padding(.top, -TextInk.top(11))
-        .padding(.bottom, -TextInk.bottom(detail == nil ? 13 : 11))
     }
 
     private var lines: (String, String, String, String?) {
@@ -188,10 +268,119 @@ private struct StormColumn: View {
         }
         guard let storm else { return ("All quiet", "moon.stars", "Dry", "all week") }
         switch storm.when {
-        case .now(let until): return ("Brewing", storm.symbolName, "Now", until.map { "till \(hour($0))" } ?? "all day")
+        case .now(let until): return ("Breaking", storm.symbolName, until.map { "till \(hour($0))" } ?? "Now", nil)
         case .at(let date): return ("Brewing", storm.symbolName, weekday(date), hour(date))
         case .on(let date): return ("Brewing", storm.symbolName, weekday(date), nil)
         }
+    }
+}
+
+/// The small downward triangle that sits on the seal, pulling the storm in, with a node where it touches.
+private struct PullIn: View {
+    let touch: CGPoint
+
+    var body: some View {
+        var triangle = Path()
+        triangle.move(to: touch)
+        triangle.addLine(to: CGPoint(x: touch.x - 5, y: touch.y - 8))
+        triangle.addLine(to: CGPoint(x: touch.x + 5, y: touch.y - 8))
+        triangle.closeSubpath()
+        return ZStack {
+            Drawn(path: triangle).stroke(brass, style: StrokeStyle(lineWidth: 1, lineJoin: .round))
+            Drawn(path: dot(touch, 1.3)).fill(brass)
+        }
+    }
+}
+
+/// A 12-hour clock face: hour ticks, the rest of the storm lit in verdigris from this hour to the
+/// clearing hour, a node at the clearing hour, and the hours left in the middle.
+private struct StormDial: View {
+    let now: Date
+    let until: Date?
+    let center: CGPoint
+    let radius: CGFloat
+
+    var body: some View {
+        let water = Palette.verdigris.color
+        var ticks = Path()
+        for hour in 0..<12 {
+            let a = Double(hour) * .pi / 6
+            ticks.move(to: point(a, radius - 1))
+            ticks.addLine(to: point(a, radius - 4))
+        }
+        return ZStack(alignment: .topLeading) {
+            Color.clear
+            Drawn(path: dot(center, radius)).stroke(brass, lineWidth: 0.8)
+            Drawn(path: ticks).stroke(brass.opacity(0.8), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+            Drawn(path: arc).stroke(water, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            if let until {
+                Drawn(path: dot(point(angle(until), radius), 1.6)).fill(water)
+            }
+            Text(until.map(remaining) ?? "all day")
+                .font(.omen(until == nil ? 11 : 17))
+                .foregroundStyle(Palette.bone.color)
+                .center(on: center)
+        }
+    }
+
+    /// The point `r` from the center at `angle` radians clockwise from twelve.
+    private func point(_ angle: Double, _ r: CGFloat) -> CGPoint {
+        CGPoint(x: center.x + r * CGFloat(sin(angle)), y: center.y - r * CGFloat(cos(angle)))
+    }
+
+    /// The ring from now clockwise to `until`; the whole ring when `until` is nil or 12 hours or more away.
+    private var arc: Path {
+        let start = angle(now)
+        var sweep = until.map { angle($0) - start } ?? 2 * .pi
+        if sweep <= 0 { sweep += 2 * .pi }
+        if let until, until.timeIntervalSince(now) >= 12 * 3600 { sweep = 2 * .pi }
+        var path = Path()
+        let steps = 72
+        path.move(to: point(start, radius))
+        for step in 1...steps { path.addLine(to: point(start + sweep * Double(step) / Double(steps), radius)) }
+        return path
+    }
+
+    /// The hand's angle on a 12-hour face, in radians clockwise from the top.
+    private func angle(_ date: Date) -> Double {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let hours = Double(parts.hour! % 12) + Double(parts.minute!) / 60
+        return hours * .pi / 6
+    }
+
+    /// "3h" or "40m" until `date`.
+    private func remaining(_ date: Date) -> String {
+        let minutes = date.timeIntervalSince(now) / 60
+        return minutes < 60 ? "\(Int(minutes))m" : "\(Int((minutes / 60).rounded()))h"
+    }
+}
+
+/// The plate's frame: a brass hairline inset 7 pt from the widget's edge, with a dot on it at each side,
+/// 23 pt from the top and bottom.
+public struct PlateFrame: View {
+    public init() {}
+
+    public var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let inset = CGRect(origin: .zero, size: size).insetBy(dx: 7, dy: 7)
+            var dots = Path()
+            for x in [inset.minX, inset.maxX] {
+                for y in [23, size.height - 23] { dots.addPath(dot(CGPoint(x: x, y: y), 1.3)) }
+            }
+            return ZStack {
+                Drawn(path: Path(roundedRect: inset, cornerRadius: 16))
+                    .stroke(brass.opacity(0.55), lineWidth: 0.6)
+                Drawn(path: dots).fill(brass)
+            }
+        }
+    }
+}
+
+public extension View {
+    /// Draws the plate's frame behind this view, which should fill the widget, full bleed.
+    func plateFrame() -> some View {
+        background(PlateFrame())
     }
 }
 
@@ -205,9 +394,10 @@ public struct WidgetMessageView: View {
 
     public var body: some View {
         Text(message)
-            .font(.system(size: 14))
-            .foregroundStyle(Palette.quiet.color)
+            .font(.omen(14))
+            .foregroundStyle(Palette.muted.color)
             .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

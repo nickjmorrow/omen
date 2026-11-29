@@ -15,9 +15,9 @@ struct ContentView: View {
                 if let forecast = model.forecast?.asOf(.now) ?? model.forecast {
                     MediumWidgetView(forecast: forecast)
                         // The size of the real medium widget on a 6.1" iPhone, so this previews it exactly.
-                        .padding(16)
                         .frame(width: 338, height: 158)
-                        .background(Palette.track.color.opacity(0.35), in: .rect(cornerRadius: 22))
+                        .plateFrame()
+                        .background(Palette.ink.color, in: .rect(cornerRadius: 22))
                     HourlyRow(hours: Array(forecast.hourly.prefix(12)))
                     statusLine(updated: forecast.fetchedAt)
                 } else {

@@ -65,10 +65,14 @@ struct OmenWidgetView: View {
     let entry: OmenEntry
 
     var body: some View {
-        switch entry.content {
-        case .forecast(let forecast, let stale): MediumWidgetView(forecast: forecast, showsAge: stale, now: entry.date)
-        case .message(let message): WidgetMessageView(message)
+        // Full bleed (content margins are off), so the plate's frame can sit 7 pt from the edge.
+        Group {
+            switch entry.content {
+            case .forecast(let forecast, let stale): MediumWidgetView(forecast: forecast, showsAge: stale, now: entry.date)
+            case .message(let message): WidgetMessageView(message)
+            }
         }
+        .plateFrame()
     }
 }
 
@@ -77,10 +81,11 @@ struct OmenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "OmenWidget", provider: Provider()) { entry in
             OmenWidgetView(entry: entry)
-                .containerBackground(Palette.background.color, for: .widget)
+                .containerBackground(Palette.ink.color, for: .widget)
         }
         .configurationDisplayName("Omen")
         .description("Now, today and the week ahead.")
         .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
     }
 }
