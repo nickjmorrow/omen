@@ -19,13 +19,13 @@ public extension Forecast {
                 low: entry.0, high: entry.1, symbolName: entry.2, tone: entry.3
             )
         }
-        let hourly = (0..<hours).map { hour in
-            HourForecast(
-                date: Date.now.addingTimeInterval(Double(hour) * 3600),
-                temperature: 48 + Double(min(hour, 6)),
-                symbolName: hour < 2 ? "cloud" : "cloud.rain",
-                tone: hour < 2 ? .muted : .cold
-            )
+        // Typed steps: as one expression this is slow enough to type-check that CI's compiler gives up.
+        let hourly: [HourForecast] = (0..<hours).map { (hour: Int) -> HourForecast in
+            let date = Date.now.addingTimeInterval(Double(hour) * 3600)
+            let temperature: Double = 48 + Double(min(hour, 6))
+            let early: Bool = hour < 2
+            let tone: Tone = early ? .muted : .cold
+            return HourForecast(date: date, temperature: temperature, symbolName: early ? "cloud" : "cloud.rain", tone: tone)
         }
         return Forecast(
             fetchedAt: .now, current: 48, conditionText: "Showers", symbolName: "cloud.rain", tone: .cold,
