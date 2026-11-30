@@ -74,7 +74,7 @@ extension View {
 /// A path in widget points, filling the widget.
 private struct Drawn: Shape {
     let path: Path
-    func path(in rect: CGRect) -> Path { path }
+    func path(in _: CGRect) -> Path { path }
 }
 
 private func dot(_ center: CGPoint, _ r: CGFloat) -> Path {

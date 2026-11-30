@@ -19,7 +19,7 @@ struct OmenEntry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> OmenEntry {
+    func placeholder(in _: Context) -> OmenEntry {
         OmenEntry(date: .now, content: .forecast(.sample, stale: false))
     }
 
@@ -33,7 +33,7 @@ struct Provider: TimelineProvider {
         Task { completion(await entries().first ?? fallback) }
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<OmenEntry>) -> Void) {
+    func getTimeline(in _: Context, completion: @escaping (Timeline<OmenEntry>) -> Void) {
         // WidgetKit's completion handlers aren't marked Sendable; it's called exactly once.
         nonisolated(unsafe) let completion = completion
         Task {

@@ -1,6 +1,6 @@
 import CoreLocation
-import OmenKit
 import Observation
+import OmenKit
 import WidgetKit
 
 @Observable @MainActor
