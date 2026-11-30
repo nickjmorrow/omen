@@ -28,7 +28,7 @@ public struct LineGlyph: View {
         if let glyph = WeatherGlyph(symbolName: symbolName) {
             let layers = LineArt.layers(glyph, ember: ember)
             let box = layers.reduce(CGRect.null) { $0.union($1.path.boundingRect) }
-            let scale = fitting.map { min(scale, $0 / max(box.width, box.height)) } ?? scale
+            let scale = fitting.map { min(self.scale, $0 / max(box.width, box.height)) } ?? self.scale
             let transform = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -box.midX, y: -box.midY)
             ZStack {
                 ForEach(layers.indices, id: \.self) { index in
