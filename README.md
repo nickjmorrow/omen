@@ -42,13 +42,13 @@ Swift 6, SwiftUI, WidgetKit, WeatherKit, CoreLocation, Swift Testing, XcodeGen. 
 
 ### Configure
 
-1. In `project.yml`, set `DEVELOPMENT_TEAM` to your team ID and change `bundleIdPrefix`, the bundle identifiers and the App Group identifier to your own. Update the App Group in `OmenKit/Sources/OmenKit/SharedStore.swift` to match.
+1. `cp .env.example .env` and set `DEVELOPMENT_TEAM` to your team ID (`scripts/generate-project.sh` reads it). In `project.yml`, change `bundleIdPrefix`, the bundle identifiers and the App Group identifier to your own. Update the App Group in `OmenKit/Sources/OmenKit/SharedStore.swift` to match.
 2. At developer.apple.com, enable WeatherKit under App Services for the app's App ID (the Xcode capability alone isn't enough).
 
 ### Build and run
 
 ```bash
-xcodegen generate
+scripts/generate-project.sh
 open Omen.xcodeproj
 ```
 

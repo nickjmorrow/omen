@@ -19,7 +19,7 @@ step "OmenKit tests"
 swift test --package-path OmenKit
 
 step "Build app and widget (iOS Simulator, unsigned)"
-xcodegen generate --quiet
+scripts/generate-project.sh --quiet
 xcodebuild -project Omen.xcodeproj -scheme Omen -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build/check \
   CODE_SIGNING_ALLOWED=NO -quiet build

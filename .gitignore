@@ -12,5 +12,6 @@ xcuserdata/
 
 # Private notes and agent tool state
 CLAUDE.local.md
+.env
 .superpowers/
 docs/superpowers/
