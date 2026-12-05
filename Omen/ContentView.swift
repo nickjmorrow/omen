@@ -1,4 +1,5 @@
 import OmenKit
+import SharedUI
 import SwiftUI
 import WeatherKit
 
@@ -7,42 +8,29 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @State private var attribution: WeatherAttribution?
+    @ScaledMetric(relativeTo: .caption) private var logoHeight = 12
 
     var body: some View {
-        ZStack {
-            VStack(alignment: .leading, spacing: 24) {
-                if let forecast = model.forecast?.asOf(.now) ?? model.forecast {
-                    MediumWidgetView(forecast: forecast)
-                        // The size of the real medium widget on a 6.1" iPhone, so this previews it exactly.
-                        .frame(width: 338, height: 158)
-                        .plateFrame()
-                        .background(Palette.ink, in: .rect(cornerRadius: 22))
-                    HourlyRow(hours: Array(forecast.hourly.prefix(12)))
-                    statusLine(updated: forecast.fetchedAt)
-                } else {
-                    WidgetMessageView(model.status == .loading ? "Reading the sky…" : "Couldn't fetch weather.")
-                        .frame(height: 170)
-                    statusLine(updated: nil)
-                }
-                if model.status == .denied {
-                    Text("Omen needs your location to know which sky to read.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Palette.text)
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                    .foregroundStyle(Palette.aqua)
-                }
-                if case .failed(let message) = model.status {
-                    Text(message)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Palette.quiet)
-                }
-                Spacer()
-                attributionView
+        VStack(alignment: .leading, spacing: Space.xl) {
+            if let forecast = model.forecast?.asOf(.now) ?? model.forecast {
+                MediumWidgetView(forecast: forecast)
+                    // The size of the real medium widget on a 6.1" iPhone, so this previews it exactly.
+                    .frame(width: PlateGrid.design.width, height: PlateGrid.design.height)
+                    .plateFrame()
+                    .background(Palette.ink, in: .rect(cornerRadius: PlateGrid.widgetCorner, style: .continuous))
+                HourlyRow(hours: Array(forecast.hourly.prefix(12)))
+                statusLine(updated: forecast.fetchedAt)
+                problem
+            } else if model.status == .loading {
+                WidgetMessageView("Reading the sky…")
+                    .frame(height: 170)
+            } else {
+                noForecast
             }
-            .padding(20)
+            Spacer(minLength: 0)
+            attributionView
         }
+        .padding(Space.l)
         .task(id: scenePhase) {
             if scenePhase == .active { await model.refresh() }
         }
@@ -58,56 +46,102 @@ struct ContentView: View {
             : date.formatted(.dateTime.weekday(.wide).hour().minute())
     }
 
-    private func statusLine(updated: Date?) -> some View {
-        HStack {
-            if let updated {
-                Text("Updated \(Self.age(of: updated))")
+    /// What went wrong while an older forecast is still on screen.
+    @ViewBuilder private var problem: some View {
+        if model.status == .denied {
+            Text(Self.locationMessage)
+                .textRole(.secondary)
+                .foregroundStyle(ThemeColor.dim)
+            settingsButton.buttonStyle(.secondary)
+        }
+        if case .failed(let message) = model.status {
+            Text(message)
+                .textRole(.secondary)
+                .foregroundStyle(ThemeColor.dim)
+        }
+    }
+
+    /// The whole screen when there is no forecast to show.
+    @ViewBuilder private var noForecast: some View {
+        if model.status == .denied {
+            EmptyState("Couldn't fetch weather", systemImage: "location.slash", message: Self.locationMessage) {
+                settingsButton.buttonStyle(.primary(compact: true))
             }
+        } else {
+            let message: String? = if case .failed(let message) = model.status { message } else { nil }
+            EmptyState("Couldn't fetch weather", systemImage: "cloud.slash", message: message) {
+                Button("Try again") { Task { await model.refresh() } }
+                    .buttonStyle(.primary(compact: true))
+            }
+        }
+    }
+
+    private static let locationMessage = "Omen needs your location to know which sky to read."
+
+    private var settingsButton: some View {
+        Button("Open Settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+    }
+
+    private func statusLine(updated: Date) -> some View {
+        HStack {
+            Text("Updated \(Self.age(of: updated))")
+                .foregroundStyle(ThemeColor.dim)
             Spacer()
             Button {
                 Task { await model.refresh() }
             } label: {
                 Image(systemName: "arrow.clockwise")
+                    .frame(width: Target.minimum, height: Target.minimum)
+                    .contentShape(.rect)
             }
+            .accessibilityLabel("Refresh")
             .disabled(model.status == .loading)
         }
-        .font(.system(size: 13))
-        .foregroundStyle(Palette.quiet)
+        .textRole(.footnote)
     }
 
     @ViewBuilder private var attributionView: some View {
         if let attribution {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 AsyncImage(url: attribution.combinedMarkDarkURL) { image in
                     image.resizable().scaledToFit()
                 } placeholder: {
                     EmptyView()
                 }
-                .frame(height: 12)
+                .frame(height: logoHeight)
+                .accessibilityLabel("Apple Weather")
                 Link("Legal", destination: attribution.legalPageURL)
+                    .frame(minHeight: Target.minimum)
+                    .contentShape(.rect)
             }
-            .font(.system(size: 11))
-            .foregroundStyle(Palette.quiet)
+            .textRole(.caption)
+            .foregroundStyle(ThemeColor.dim)
         }
     }
 }
 
 private struct HourlyRow: View {
     let hours: [HourForecast]
+    @ScaledMetric(relativeTo: .body) private var glyphSize = 28
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 22) {
+            HStack(spacing: Space.xl) {
                 ForEach(hours, id: \.date) { hour in
-                    VStack(spacing: 8) {
+                    VStack(spacing: Space.s) {
                         Text(hour.date.formatted(.dateTime.hour()))
-                            .foregroundStyle(Palette.quiet)
+                            .textRole(.footnote)
+                            .foregroundStyle(ThemeColor.dim)
                         WeatherGlyphView(symbolName: hour.symbolName, tone: hour.tone)
-                            .frame(width: 28, height: 28)
+                            .frame(width: glyphSize, height: glyphSize)
+                            .accessibilityHidden(true)
                         Text(TemperatureText.format(hour.temperature))
-                            .foregroundStyle(Palette.text)
+                            .textRole(.figure)
+                            .foregroundStyle(ThemeColor.text)
                     }
-                    .font(.system(size: 13))
+                    .accessibilityElement(children: .combine)
                 }
             }
         }

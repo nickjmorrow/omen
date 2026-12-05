@@ -7,13 +7,10 @@ import WeatherKit
 public enum Palette {
     static let shared = SharedTheme.omen
 
-    public static let background = shared.color(.background)
-    public static let track = shared.color(.line)
     public static let text = shared.color(.text)
     public static let quiet = shared.color(.dim)
     public static let aqua = shared.color(extra: "aqua")
     public static let gold = shared.color(extra: "gold")
-    public static let orchid = shared.color(extra: "orchid")
 
     // The engraved plate the home-screen widgets share.
     /// The widget's ground.
