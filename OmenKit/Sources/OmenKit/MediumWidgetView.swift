@@ -54,7 +54,7 @@ struct PlateGrid {
     func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: self.x(x), y: self.y(y)) }
 }
 
-private let brass = Palette.brass.color
+private let brass = Palette.brass
 
 extension View {
     /// Sets this text so its first baseline sits at `baseline` and its `anchor` (leading, center or
@@ -120,7 +120,7 @@ private struct TodayColumn: View {
             Text(TemperatureText.format(forecast.current))
                 .font(.omen(34))
                 .monospacedDigit()
-                .foregroundStyle(Palette.bone.color)
+                .foregroundStyle(Palette.bone)
                 .place(x: cx, baseline: grid.y(showsAge ? 111 : 116), anchor: .center)
             summary
                 .frame(maxWidth: grid.x(90))
@@ -128,7 +128,7 @@ private struct TodayColumn: View {
             if showsAge {
                 Text("as of \(forecast.fetchedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
                     .font(.omen(9.5))
-                    .foregroundStyle(Palette.muted.color)
+                    .foregroundStyle(Palette.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: grid.x(94))
@@ -155,7 +155,7 @@ private struct TodayColumn: View {
             line(10, true)
         }
         .monospacedDigit()
-        .foregroundStyle(Palette.muted.color)
+        .foregroundStyle(Palette.muted)
     }
 
     private func bare(_ fahrenheit: Double) -> String {
@@ -186,7 +186,7 @@ private struct DaysTable: View {
             ForEach(Array(days.enumerated()), id: \.element.date) { index, day in
                 let baseline = grid.y(40 + 24 * CGFloat(index))
                 Text(day.date.formatted(.dateTime.weekday(.abbreviated)))
-                    .foregroundStyle(Palette.bone.color)
+                    .foregroundStyle(Palette.bone)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: grid.x(31), alignment: .leading)
@@ -194,10 +194,10 @@ private struct DaysTable: View {
                 LineGlyph(symbolName: day.symbolName)
                     .center(on: CGPoint(x: grid.x(159), y: baseline - 4))
                 Text(TemperatureText.format(day.low))
-                    .foregroundStyle(Palette.verdigris.color)
+                    .foregroundStyle(Palette.verdigris)
                     .place(x: grid.x(196), baseline: baseline, anchor: .trailing)
                 Text(TemperatureText.format(day.high))
-                    .foregroundStyle(Palette.brass.color)
+                    .foregroundStyle(Palette.brass)
                     .place(x: grid.x(228), baseline: baseline, anchor: .trailing)
             }
             .font(.omen(14))
@@ -238,7 +238,7 @@ private struct StormColumn: View {
                 .font(.eyebrow)
                 .tracking(1.8)
                 .textCase(.uppercase)
-                .foregroundStyle(Palette.moonsilver.color)
+                .foregroundStyle(Palette.moonsilver)
                 .lineLimit(1)
                 // Tracking trails the last letter too; take it back so the word centers.
                 .padding(.trailing, -1.8)
@@ -252,8 +252,8 @@ private struct StormColumn: View {
                 LineGlyph(symbolName: symbol, scale: 1.25)
                     .center(on: CGPoint(x: seal.x, y: seal.y - 1))
             }
-            (Text(day).foregroundStyle(Palette.bone.color).font(.omen(14))
-                + Text(detail.map { " · \($0)" } ?? "").foregroundStyle(Palette.muted.color).font(.omen(12)))
+            (Text(day).foregroundStyle(Palette.bone).font(.omen(14))
+                + Text(detail.map { " · \($0)" } ?? "").foregroundStyle(Palette.muted).font(.omen(12)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: grid.x(86))
@@ -301,7 +301,7 @@ private struct StormDial: View {
     let radius: CGFloat
 
     var body: some View {
-        let water = Palette.verdigris.color
+        let water = Palette.verdigris
         var ticks = Path()
         for hour in 0..<12 {
             let a = Double(hour) * .pi / 6
@@ -318,7 +318,7 @@ private struct StormDial: View {
             }
             Text(until.map(remaining) ?? "all day")
                 .font(.omen(until == nil ? 11 : 17))
-                .foregroundStyle(Palette.bone.color)
+                .foregroundStyle(Palette.bone)
                 .center(on: center)
         }
     }
@@ -395,7 +395,7 @@ public struct WidgetMessageView: View {
     public var body: some View {
         Text(message)
             .font(.omen(14))
-            .foregroundStyle(Palette.muted.color)
+            .foregroundStyle(Palette.muted)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

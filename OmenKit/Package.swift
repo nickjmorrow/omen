@@ -5,8 +5,9 @@ let package = Package(
     name: "OmenKit",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [.library(name: "OmenKit", targets: ["OmenKit"])],
+    dependencies: [.package(url: "https://github.com/nickjmorrow/shared-ui", from: "0.4.0")],
     targets: [
-        .target(name: "OmenKit"),
+        .target(name: "OmenKit", dependencies: [.product(name: "SharedUI", package: "shared-ui")]),
         .testTarget(name: "OmenKitTests", dependencies: ["OmenKit"]),
     ]
 )

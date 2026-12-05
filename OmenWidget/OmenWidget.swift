@@ -1,4 +1,5 @@
 import OmenKit
+import SharedUI
 import SwiftUI
 import WidgetKit
 
@@ -81,7 +82,9 @@ struct OmenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "OmenWidget", provider: Provider()) { entry in
             OmenWidgetView(entry: entry)
-                .containerBackground(Palette.ink.color, for: .widget)
+                // Only the environment: `.sharedTheme` would paint the screen ground over the plate.
+                .environment(\.sharedTheme, .omen)
+                .containerBackground(Palette.ink, for: .widget)
         }
         .configurationDisplayName("Omen")
         .description("Now, today and the week ahead.")

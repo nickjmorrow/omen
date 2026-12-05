@@ -1,3 +1,4 @@
+import SharedUI
 import SwiftUI
 
 @main
@@ -7,6 +8,7 @@ struct OmenApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
+                .sharedTheme(.omen)
         }
     }
 }

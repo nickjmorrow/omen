@@ -13,7 +13,7 @@ public struct LineGlyph: View {
 
     /// `ember` puts the ember dot in a clear sun's center. `fitting` caps the ink's longer side, in points,
     /// so a tall glyph (a cloud with rain under it) draws smaller than a sun at the same scale.
-    public init(symbolName: String, ink: Color = Palette.bone.color, scale: CGFloat = 1, lineWidth: CGFloat = 1.1,
+    public init(symbolName: String, ink: Color = Palette.bone, scale: CGFloat = 1, lineWidth: CGFloat = 1.1,
                 ember: Bool = false, fitting: CGFloat? = nil) {
         self.symbolName = symbolName
         self.ink = ink
@@ -38,7 +38,7 @@ public struct LineGlyph: View {
                     case .stroke(let tint):
                         path.stroke(color(tint), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
                     case .mask:
-                        path.fill(Palette.ink.color)
+                        path.fill(Palette.ink)
                     case .dot(let tint):
                         path.fill(color(tint))
                     }
@@ -60,9 +60,9 @@ public struct LineGlyph: View {
     private func color(_ tint: LineArt.Tint) -> Color {
         switch tint {
         case .ink: ink
-        case .water: Palette.verdigris.color
-        case .brass: Palette.brass.color
-        case .ember: Palette.ember.color
+        case .water: Palette.verdigris
+        case .brass: Palette.brass
+        case .ember: Palette.ember
         }
     }
 }

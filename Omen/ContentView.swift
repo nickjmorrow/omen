@@ -10,14 +10,13 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Palette.background.color.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 24) {
                 if let forecast = model.forecast?.asOf(.now) ?? model.forecast {
                     MediumWidgetView(forecast: forecast)
                         // The size of the real medium widget on a 6.1" iPhone, so this previews it exactly.
                         .frame(width: 338, height: 158)
                         .plateFrame()
-                        .background(Palette.ink.color, in: .rect(cornerRadius: 22))
+                        .background(Palette.ink, in: .rect(cornerRadius: 22))
                     HourlyRow(hours: Array(forecast.hourly.prefix(12)))
                     statusLine(updated: forecast.fetchedAt)
                 } else {
@@ -28,23 +27,22 @@ struct ContentView: View {
                 if model.status == .denied {
                     Text("Omen needs your location to know which sky to read.")
                         .font(.system(size: 14))
-                        .foregroundStyle(Palette.text.color)
+                        .foregroundStyle(Palette.text)
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                    .foregroundStyle(Palette.aqua.color)
+                    .foregroundStyle(Palette.aqua)
                 }
                 if case .failed(let message) = model.status {
                     Text(message)
                         .font(.system(size: 13))
-                        .foregroundStyle(Palette.quiet.color)
+                        .foregroundStyle(Palette.quiet)
                 }
                 Spacer()
                 attributionView
             }
             .padding(20)
         }
-        .preferredColorScheme(.dark)
         .task(id: scenePhase) {
             if scenePhase == .active { await model.refresh() }
         }
@@ -74,7 +72,7 @@ struct ContentView: View {
             .disabled(model.status == .loading)
         }
         .font(.system(size: 13))
-        .foregroundStyle(Palette.quiet.color)
+        .foregroundStyle(Palette.quiet)
     }
 
     @ViewBuilder private var attributionView: some View {
@@ -89,7 +87,7 @@ struct ContentView: View {
                 Link("Legal", destination: attribution.legalPageURL)
             }
             .font(.system(size: 11))
-            .foregroundStyle(Palette.quiet.color)
+            .foregroundStyle(Palette.quiet)
         }
     }
 }
@@ -103,11 +101,11 @@ private struct HourlyRow: View {
                 ForEach(hours, id: \.date) { hour in
                     VStack(spacing: 8) {
                         Text(hour.date.formatted(.dateTime.hour()))
-                            .foregroundStyle(Palette.quiet.color)
+                            .foregroundStyle(Palette.quiet)
                         WeatherGlyphView(symbolName: hour.symbolName, tone: hour.tone)
                             .frame(width: 28, height: 28)
                         Text(TemperatureText.format(hour.temperature))
-                            .foregroundStyle(Palette.text.color)
+                            .foregroundStyle(Palette.text)
                     }
                     .font(.system(size: 13))
                 }

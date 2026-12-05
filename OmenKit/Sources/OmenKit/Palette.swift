@@ -1,84 +1,86 @@
+import SharedUI
 import SwiftUI
 import WeatherKit
 
-public struct RGB: Equatable, Sendable {
-    public let r: Double
-    public let g: Double
-    public let b: Double
-
-    public init(r: Double, g: Double, b: Double) {
-        self.r = r
-        self.g = g
-        self.b = b
-    }
-
-    public init(hex: UInt32) {
-        self.init(
-            r: Double((hex >> 16) & 0xFF) / 255,
-            g: Double((hex >> 8) & 0xFF) / 255,
-            b: Double(hex & 0xFF) / 255
-        )
-    }
-
-    public var color: Color { Color(red: r, green: g, blue: b) }
-}
-
+/// Omen's names for the colors of `SharedTheme.omen`. The values live in SharedUI; these are plain
+/// `Color`s for code that draws outside a view's environment (the widget, shapes, canvases).
 public enum Palette {
-    // The tarot widget's ink (tarot/app/Shared/Theme.swift), so the two sit alike on the home screen.
-    public static let background = RGB(hex: 0x0B0A08)
-    public static let track = RGB(hex: 0x3A3A3A)
-    public static let text = RGB(hex: 0xECE8F8)
-    public static let quiet = RGB(hex: 0x9D94C8)
-    public static let aqua = RGB(hex: 0x7FD6CF)
-    public static let gold = RGB(hex: 0xF2C94C)
-    public static let orchid = RGB(hex: 0xD97BB0)
+    static let shared = SharedTheme.omen
+
+    public static let background = shared.color(.background)
+    public static let track = shared.color(.line)
+    public static let text = shared.color(.text)
+    public static let quiet = shared.color(.dim)
+    public static let aqua = shared.color(extra: "aqua")
+    public static let gold = shared.color(extra: "gold")
+    public static let orchid = shared.color(extra: "orchid")
 
     // The engraved plate the home-screen widgets share.
     /// The widget's ground.
-    public static let ink = RGB(hex: 0x33290F)
+    public static let ink = shared.color(extra: "plateInk")
     /// Every line of the diagram, and highs.
-    public static let brass = RGB(hex: 0xC9A85C)
+    public static let brass = shared.color(extra: "brass")
     /// Primary text and symbols.
-    public static let bone = RGB(hex: 0xE8DCC0)
+    public static let bone = shared.color(extra: "bone")
     /// Secondary text.
-    public static let muted = RGB(hex: 0x8D8A80)
+    public static let muted = shared.color(extra: "plateMuted")
     /// The one hot accent: a clear sun's center.
-    public static let ember = RGB(hex: 0xCF6F45)
+    public static let ember = shared.color(extra: "ember")
     /// The "Brewing" eyebrow.
-    public static let moonsilver = RGB(hex: 0xB8B4D8)
+    public static let moonsilver = shared.color(extra: "moonsilver")
     /// Lows, rain and snow.
-    public static let verdigris = RGB(hex: 0x6AA89A)
+    public static let verdigris = shared.color(extra: "verdigris")
 }
 
 /// Maps a temperature (°F) to a bar color: aqua at 32 and below, gold at 55, orchid at 78 and above.
 public enum TemperatureRamp {
     static let stops: [(fahrenheit: Double, rgb: RGB)] = [
-        (32, Palette.aqua), (55, Palette.gold), (78, Palette.orchid),
+        (32, number("aqua")), (55, number("gold")), (78, number("orchid")),
     ]
 
+    /// The theme's number for one of Omen's colors; a ramp needs numbers to blend.
+    static func number(_ name: String) -> RGB {
+        Palette.shared.extra(name, for: .dark) ?? Palette.shared.swatch(for: .dark)[.accent]
+    }
+
     public static func rgb(fahrenheit: Double) -> RGB {
-        guard let first = stops.first, let last = stops.last else { return Palette.gold }
+        guard let first = stops.first, let last = stops.last else { return number("gold") }
         if fahrenheit <= first.fahrenheit { return first.rgb }
         if fahrenheit >= last.fahrenheit { return last.rgb }
         if let exact = stops.first(where: { $0.fahrenheit == fahrenheit }) { return exact.rgb }
         for (lower, upper) in zip(stops, stops.dropFirst()) where fahrenheit <= upper.fahrenheit {
             let t = (fahrenheit - lower.fahrenheit) / (upper.fahrenheit - lower.fahrenheit)
-            return RGB(
-                r: lower.rgb.r + (upper.rgb.r - lower.rgb.r) * t,
-                g: lower.rgb.g + (upper.rgb.g - lower.rgb.g) * t,
-                b: lower.rgb.b + (upper.rgb.b - lower.rgb.b) * t
-            )
+            return blend(lower.rgb, upper.rgb, t)
         }
         return last.rgb
+    }
+
+    private static func blend(_ from: RGB, _ to: RGB, _ t: Double) -> RGB {
+        func channel(_ a: Double, _ b: Double) -> UInt32 { UInt32(((a + (b - a) * t) * 255).rounded()) }
+        return RGB(channel(from.red, to.red) << 16 | channel(from.green, to.green) << 8 | channel(from.blue, to.blue))
+    }
+}
+
+/// One of the colors a weather glyph's layers take.
+public enum GlyphTint: Equatable, Sendable {
+    case text, quiet, aqua, gold
+
+    public var color: Color {
+        switch self {
+        case .text: Palette.text
+        case .quiet: Palette.quiet
+        case .aqua: Palette.aqua
+        case .gold: Palette.gold
+        }
     }
 }
 
 public extension Tone {
-    var rgb: RGB {
+    var tint: GlyphTint {
         switch self {
-        case .cold: Palette.aqua
-        case .sunny: Palette.gold
-        case .muted: Palette.quiet
+        case .cold: .aqua
+        case .sunny: .gold
+        case .muted: .quiet
         }
     }
 
@@ -101,22 +103,22 @@ public extension Tone {
 /// SF Symbols colors the cloud (or the whole shape) first, then the sun, moon or precipitation,
 /// then the rain under a sun or moon.
 public enum GlyphPalette {
-    public static func colors(symbolName: String, tone: Tone) -> [RGB] {
+    public static func colors(symbolName: String, tone: Tone) -> [GlyphTint] {
         let parts = symbolName.split(separator: ".").filter { $0 != "fill" }
         switch parts.first {
         case "cloud":
-            let second: RGB = switch parts.dropFirst().first {
-            case "sun", "bolt": Palette.gold
-            case "moon", "fog": Palette.quiet
-            default: Palette.aqua
+            let second: GlyphTint = switch parts.dropFirst().first {
+            case "sun", "bolt": .gold
+            case "moon", "fog": .quiet
+            default: .aqua
             }
-            return [Palette.text, second, Palette.aqua]
+            return [.text, second, .aqua]
         case "sun":
-            return [Palette.gold, Palette.gold, Palette.gold]
+            return [.gold, .gold, .gold]
         case "moon":
-            return [Palette.quiet, Palette.text, Palette.text]
+            return [.quiet, .text, .text]
         default:
-            return [tone.rgb, tone.rgb, tone.rgb]
+            return [tone.tint, tone.tint, tone.tint]
         }
     }
 }
