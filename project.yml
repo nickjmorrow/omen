@@ -13,7 +13,7 @@ settings:
 packages:
   OmenKit:
     path: OmenKit
-  SharedUI: { url: https://github.com/nickjmorrow/shared-ui, from: 0.4.0 }
+  SharedUI: { url: https://github.com/nickjmorrow/shared-ui, from: 0.5.2 }
 targets:
   Omen:
     type: application

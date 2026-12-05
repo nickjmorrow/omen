@@ -82,8 +82,8 @@ struct OmenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "OmenWidget", provider: Provider()) { entry in
             OmenWidgetView(entry: entry)
-                // Only the environment: `.sharedTheme` would paint the screen ground over the plate.
-                .environment(\.sharedTheme, .omen)
+                // Not `.sharedTheme`: that would paint the screen ground over the plate.
+                .themeOnly(.omen)
                 .containerBackground(Palette.ink, for: .widget)
         }
         .configurationDisplayName("Omen")

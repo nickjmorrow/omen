@@ -1,3 +1,4 @@
+import SharedUI
 import SwiftUI
 
 /// The medium widget, engraved as a plate: the dial with the sky now, the week as a ruled table, and the
@@ -39,23 +40,17 @@ extension Font {
     /// The widget's face: New York, the system serif. Fixed size, so a larger text setting can't push
     /// the columns out of the widget.
     static func omen(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        // swiftlint:disable:next shared_ui_fixed_font_size
-        .system(size: size, weight: weight, design: .serif)
+        .drawing(size: size, weight: weight, design: .serif)
     }
 
     /// The plate's eyebrow: small sans capitals.
-    // swiftlint:disable:next shared_ui_fixed_font_size
-    static let eyebrow = Font.system(size: 8.5, weight: .medium)
+    static let eyebrow = Font.drawing(size: 8.5, weight: .medium)
 }
 
 /// Maps the plate's 338 x 158 pt design grid onto the widget's real size.
 public struct PlateGrid {
     /// The medium widget on a 6.1" iPhone, which the plate is drawn for.
     public static let design = CGSize(width: 338, height: 158)
-    /// The corner the system gives a widget. It is the home screen's shape, not one of the app's radii.
-    public static let widgetCorner: CGFloat = 22
-    /// The frame line's corner, drawn 7 pt inside the widget's edge.
-    static let frameCorner: CGFloat = 16
 
     let size: CGSize
     func x(_ value: CGFloat) -> CGFloat { value * size.width / Self.design.width }
@@ -378,7 +373,7 @@ public struct PlateFrame: View {
                 for y in [23, size.height - 23] { dots.addPath(dot(CGPoint(x: x, y: y), 1.3)) }
             }
             return ZStack {
-                Drawn(path: Path(roundedRect: inset, cornerRadius: PlateGrid.frameCorner))
+                Drawn(path: Path(roundedRect: inset, cornerRadius: Radius.widgetInset))
                     .stroke(brass.opacity(0.55), lineWidth: 0.6)
                 Drawn(path: dots).fill(brass)
             }

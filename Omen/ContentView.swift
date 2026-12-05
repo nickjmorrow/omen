@@ -17,7 +17,7 @@ struct ContentView: View {
                     // The size of the real medium widget on a 6.1" iPhone, so this previews it exactly.
                     .frame(width: PlateGrid.design.width, height: PlateGrid.design.height)
                     .plateFrame()
-                    .background(Palette.ink, in: .rect(cornerRadius: PlateGrid.widgetCorner, style: .continuous))
+                    .background(Palette.ink, in: .rect(cornerRadius: Radius.widget, style: .continuous))
                 HourlyRow(hours: Array(forecast.hourly.prefix(12)))
                 statusLine(updated: forecast.fetchedAt)
                 problem
