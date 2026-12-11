@@ -68,6 +68,15 @@ extension View {
             .alignmentGuide(.top) { $0[.firstTextBaseline] - baseline }
     }
 
+    /// Draws `line`, `width` wide, centered on this text with its baseline `drop` below this text's.
+    /// It takes no room of its own.
+    func hanging(_ line: some View, width: CGFloat, drop: CGFloat) -> some View {
+        alignmentGuide(.top) { $0[.firstTextBaseline] }
+            .overlay(alignment: .top) {
+                line.frame(width: width).alignmentGuide(.top) { $0[.firstTextBaseline] - drop }
+            }
+    }
+
     /// Centers this view on `point`, in a top-leading ZStack that fills the widget.
     func center(on point: CGPoint) -> some View {
         alignmentGuide(.leading) { $0[HorizontalAlignment.center] - point.x }
@@ -127,39 +136,67 @@ private struct TodayColumn: View {
                 .foregroundStyle(Palette.bone)
                 .place(x: cx, baseline: grid.y(showsAge ? 111 : 116), anchor: .center)
             summary
-                .frame(maxWidth: grid.x(90))
+                .frame(maxWidth: grid.x(SummaryText.width))
                 .place(x: cx, baseline: grid.y(showsAge ? 128 : 136), anchor: .center)
-            if showsAge {
-                Text("as of \(forecast.fetchedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
-                    .font(.omen(9.5))
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: grid.x(94))
-                    .place(x: cx, baseline: grid.y(141), anchor: .center)
-            }
         }
     }
 
-    /// "Clear · 39 to 58", a size smaller if it must; past that the condition truncates and the range stays.
-    private var summary: some View {
-        let range = " · \(bare(today.low)) to \(bare(today.high))"
-        let line = { (size: CGFloat, truncates: Bool) in
+    /// "Clear · 39 to 58", a size smaller if it must. A condition too long for that ("Partly Cloudy")
+    /// goes on a line of its own over the range, and the longest ("Scattered Thunderstorms") on two.
+    /// Over the age line there's no room for a third line, so there the longest shrink instead.
+    /// The condition is never cut short.
+    @ViewBuilder private var summary: some View {
+        let condition = forecast.conditionText
+        let range = "\(bare(today.low)) to \(bare(today.high))"
+        let line = { (size: CGFloat) in
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(forecast.conditionText).lineLimit(1).truncationMode(.tail)
-                    .fixedSize(horizontal: !truncates, vertical: false)
-                Text(range).lineLimit(1).fixedSize()
+                Text(condition).lineLimit(1).fixedSize()
+                Text(" · \(range)").lineLimit(1).fixedSize()
             }
             .font(.omen(size))
         }
-        return ViewThatFits(in: .horizontal) {
-            line(12, false)
-            line(11, false)
-            line(10, false)
-            line(10, true)
+        ViewThatFits(in: .horizontal) {
+            if showsAge {
+                line(12).hanging(age, width: grid.x(94), drop: grid.y(13))
+                line(11).hanging(age, width: grid.x(94), drop: grid.y(13))
+                line(10).hanging(age, width: grid.x(94), drop: grid.y(13))
+                Text(range).font(.omen(10)).lineLimit(1).fixedSize()
+                    .hanging(shrinking(condition, size: 10), width: grid.x(SummaryText.width), drop: -10.5)
+                    .hanging(age, width: grid.x(94), drop: 10.5)
+                    .offset(y: 4.5)
+            } else {
+                line(12)
+                line(11)
+                line(10)
+                stacked([condition, range], size: 11, pitch: 12, rise: 7).fixedSize()
+                stacked(SummaryText.wrapped(condition) + [range], size: SummaryText.wrappedSize, pitch: 10, rise: 9)
+            }
         }
         .monospacedDigit()
         .foregroundStyle(Palette.muted)
+    }
+
+    /// The quiet "as of" line under an old forecast.
+    private var age: some View {
+        shrinking("as of \(forecast.fetchedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))", size: 9.5)
+    }
+
+    /// One line that shrinks when it is too wide, down to `SummaryText.floor` of its size.
+    private func shrinking(_ text: String, size: CGFloat) -> some View {
+        Text(text).font(.omen(size)).lineLimit(1).minimumScaleFactor(SummaryText.floor)
+    }
+
+    /// Lines set `pitch` apart, the first baseline `rise` above where a single line's would sit.
+    private func stacked(_ lines: [String], size: CGFloat, pitch: CGFloat, rise: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ForEach(lines, id: \.self) { text in
+                shrinking(text, size: size)
+                    // Its own height, so only a line too wide shrinks; the frame sets the pitch.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(height: pitch)
+            }
+        }
+        .offset(y: -rise)
     }
 
     private func bare(_ fahrenheit: Double) -> String {
@@ -174,6 +211,21 @@ private struct TodayColumn: View {
             path.addPath(dot(CGPoint(x: center.x + 25 * CGFloat(cos(a)), y: center.y + 25 * CGFloat(sin(a))), 1.5))
         }
         return path
+    }
+}
+
+/// How the line under the temperature fits a long condition.
+enum SummaryText {
+    /// The line's width on the plate's grid.
+    static let width: CGFloat = 90
+    /// The type size of a condition wrapped onto two lines.
+    static let wrappedSize: CGFloat = 9
+    /// The least a stacked line may shrink to, as a share of its size.
+    static let floor: CGFloat = 0.65
+
+    /// The condition as two lines, broken at its first space: "Scattered", "Thunderstorms".
+    static func wrapped(_ condition: String) -> [String] {
+        condition.split(separator: " ", maxSplits: 1).map(String.init)
     }
 }
 
