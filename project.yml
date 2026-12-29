@@ -34,11 +34,12 @@ targets:
       path: Omen/Omen.entitlements
       properties:
         com.apple.developer.weatherkit: true
-        com.apple.security.application-groups: [group.com.nicholasmorrow.omen]
+        com.apple.security.application-groups: [group.com.nicholasmorrow.omen, group.com.nicholai.looks]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nicholasmorrow.omen
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
   OmenWidget:
     type: app-extension
     platform: iOS

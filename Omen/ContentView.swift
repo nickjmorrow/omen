@@ -28,6 +28,9 @@ struct ContentView: View {
                 noForecast
             }
             Spacer(minLength: 0)
+            RowGroup {
+                SeasonIconsRow(appGroup: SharedStore.appGroup)
+            }
             attributionView
         }
         .padding(Space.l)

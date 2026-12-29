@@ -1,3 +1,4 @@
+import OmenKit
 import SharedUI
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct OmenApp: App {
         WindowGroup {
             ContentView(model: model)
                 .sharedTheme(.omen)
+                .followsLookIcons(appGroup: SharedStore.appGroup)
         }
     }
 }
